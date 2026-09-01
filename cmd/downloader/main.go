@@ -2,8 +2,9 @@ package main
 
 import (
 	"context"
-	"log"
 	"os"
+	"os/signal"
+	"syscall"
 
 	"go.uber.org/zap"
 
@@ -14,39 +15,56 @@ import (
 )
 
 func main() {
-	ctx := context.Background()
+	os.Exit(run())
+}
+
+func run() int {
+	log, err := logger.New("info")
+	if err != nil {
+		return 1
+	}
+	defer log.Sync()
 
 	cfg, err := config.Load()
 	if err != nil {
-		log.Fatalf("config: %v", err)
+		log.Error("config", zap.Error(err))
+		return 1
 	}
 
-	zapLog, err := logger.New(cfg.LogLevel)
+	log, err = logger.New(cfg.LogLevel)
 	if err != nil {
-		log.Fatalf("logger: %v", err)
+		return 1
 	}
-	defer zapLog.Sync()
 
-	client, err := minioclient.NewClient(cfg, zapLog)
+	client, err := minioclient.NewClient(cfg, log)
 	if err != nil {
-		zapLog.Fatal("minio client", zap.Error(err))
+		log.Error("minio client", zap.Error(err))
+		return 1
 	}
 	defer client.Close()
 
-	transfer := service.NewTransferService(client, zapLog)
+	ctx := context.Background()
+	transfer := service.NewTransferService(client, log)
 
 	if err := transfer.DownloadPrefix(ctx, cfg.UploadPrefix, cfg.DownloadDir); err != nil {
-		zapLog.Fatal("download", zap.Error(err))
+		log.Error("download", zap.Error(err))
+		return 1
 	}
 
 	if err := transfer.MovePrefix(ctx, cfg.UploadPrefix, cfg.ProcessedPrefix); err != nil {
-		zapLog.Fatal("move", zap.Error(err))
+		log.Error("move", zap.Error(err))
+		return 1
 	}
 
-	zapLog.Info(
-		"step 5 done",
+	log.Info(
+		"download and move completed",
 		zap.String("downloaded_to", cfg.DownloadDir),
 		zap.String("moved_to", cfg.ProcessedPrefix),
 	)
-	os.Exit(0)
+
+	quit := make(chan os.Signal, 1)
+	signal.Notify(quit, syscall.SIGINT, syscall.SIGTERM)
+	<-quit
+	log.Info("shutting down...")
+	return 0
 }

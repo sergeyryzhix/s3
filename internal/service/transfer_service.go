@@ -42,6 +42,12 @@ func (s *TransferService) MovePrefix(ctx context.Context, srcPrefix, dstPrefix s
 
 	moved := 0
 	for _, src := range files {
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		default:
+		}
+
 		relPath := strings.TrimPrefix(src, srcPrefix)
 		dst := path.Join(dstPrefix, relPath)
 
@@ -76,6 +82,12 @@ func (s *TransferService) DownloadPrefix(ctx context.Context, prefix, destDir st
 
 	downloaded := 0
 	for _, objectName := range files {
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		default:
+		}
+
 		destPath := filepath.Join(destDir, filepath.FromSlash(objectName))
 		if err := s.downloadOne(ctx, objectName, destPath); err != nil {
 			s.logger.Error("download failed", zap.String("object", objectName), zap.Error(err))

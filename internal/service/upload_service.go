@@ -35,6 +35,12 @@ func (s *UploadService) UploadDirectory(ctx context.Context, dirPath string) err
 
 	uploaded := 0
 	for _, entry := range entries {
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		default:
+		}
+
 		if entry.IsDir() || !imageutil.IsImage(entry.Name()) {
 			continue
 		}

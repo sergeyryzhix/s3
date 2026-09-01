@@ -8,7 +8,6 @@ import (
 )
 
 func New(level string) (*zap.Logger, error) {
-
 	zapLevel, err := zap.ParseAtomicLevel(level)
 	if err != nil {
 		return nil, fmt.Errorf("ошибка парсинга уровня логирования %q: %w", level, err)

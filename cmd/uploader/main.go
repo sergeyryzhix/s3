@@ -2,8 +2,9 @@ package main
 
 import (
 	"context"
-	"log"
 	"os"
+	"os/signal"
+	"syscall"
 
 	"go.uber.org/zap"
 
@@ -14,35 +15,52 @@ import (
 )
 
 func main() {
-	ctx := context.Background()
+	os.Exit(run())
+}
+
+func run() int {
+	log, err := logger.New("info")
+	if err != nil {
+		return 1
+	}
+	defer log.Sync()
 
 	cfg, err := config.Load()
 	if err != nil {
-		log.Fatalf("config: %v", err)
+		log.Error("config", zap.Error(err))
+		return 1
 	}
 
-	zapLog, err := logger.New(cfg.LogLevel)
+	log, err = logger.New(cfg.LogLevel)
 	if err != nil {
-		log.Fatalf("logger: %v", err)
+		return 1
 	}
-	defer zapLog.Sync()
 
-	client, err := minioclient.NewClient(cfg, zapLog)
+	client, err := minioclient.NewClient(cfg, log)
 	if err != nil {
-		zapLog.Fatal("minio client", zap.Error(err))
+		log.Error("minio client", zap.Error(err))
+		return 1
 	}
 	defer client.Close()
 
+	ctx := context.Background()
+
 	if err := client.EnsureBucket(ctx); err != nil {
-		zapLog.Fatal("ensure bucket", zap.Error(err))
+		log.Error("ensure bucket", zap.Error(err))
+		return 1
 	}
 
-	uploadService := service.NewUploadService(client, zapLog)
-
+	uploadService := service.NewUploadService(client, log)
 	if err := uploadService.UploadDirectory(ctx, cfg.ImagesDir); err != nil {
-		zapLog.Fatal("upload directory", zap.Error(err))
+		log.Error("upload directory", zap.Error(err))
+		return 1
 	}
 
-	zapLog.Info("upload completed", zap.String("dir", cfg.ImagesDir))
-	os.Exit(0)
+	log.Info("upload completed", zap.String("dir", cfg.ImagesDir))
+
+	quit := make(chan os.Signal, 1)
+	signal.Notify(quit, syscall.SIGINT, syscall.SIGTERM)
+	<-quit
+	log.Info("shutting down...")
+	return 0
 }
