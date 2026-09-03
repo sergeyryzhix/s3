@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	stdLog "log"
 	"os"
 	"os/signal"
 	"syscall"
@@ -15,31 +16,24 @@ import (
 )
 
 func main() {
-	os.Exit(run())
-}
-
-func run() int {
 	log, err := logger.New("info")
 	if err != nil {
-		return 1
+		stdLog.Fatalf("не удалось инициализировать стартовый логгер: %v", err)
 	}
-	defer log.Sync()
 
 	cfg, err := config.Load()
 	if err != nil {
-		log.Error("config", zap.Error(err))
-		return 1
+		log.Fatal("config", zap.Error(err))
 	}
 
 	log, err = logger.New(cfg.LogLevel)
 	if err != nil {
-		return 1
+		log.Fatal("не удалось переинициализировать логгер с уровнем конфига", zap.Error(err))
 	}
 
 	client, err := minioclient.NewClient(cfg, log)
 	if err != nil {
-		log.Error("minio client", zap.Error(err))
-		return 1
+		log.Fatal("minio client", zap.Error(err))
 	}
 	defer client.Close()
 
@@ -47,13 +41,11 @@ func run() int {
 	transfer := service.NewTransferService(client, log)
 
 	if err := transfer.DownloadPrefix(ctx, cfg.UploadPrefix, cfg.DownloadDir); err != nil {
-		log.Error("download", zap.Error(err))
-		return 1
+		log.Fatal("download", zap.Error(err))
 	}
 
 	if err := transfer.MovePrefix(ctx, cfg.UploadPrefix, cfg.ProcessedPrefix); err != nil {
-		log.Error("move", zap.Error(err))
-		return 1
+		log.Fatal("move", zap.Error(err))
 	}
 
 	log.Info(
@@ -66,5 +58,4 @@ func run() int {
 	signal.Notify(quit, syscall.SIGINT, syscall.SIGTERM)
 	<-quit
 	log.Info("shutting down...")
-	return 0
 }

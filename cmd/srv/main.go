@@ -8,7 +8,8 @@ import (
 )
 
 func main() {
-	if err := app.Run(context.Background()); err != nil {
-		log.Fatalf("сервер не запущен: %v", err)
+	ctx := context.Background()
+	if err := app.Run(ctx); err != nil {
+		log.Fatalf("критическая ошибка запуска: %v", err)
 	}
 }

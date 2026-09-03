@@ -7,6 +7,8 @@ import (
 	"os/signal"
 	"syscall"
 
+	"go.uber.org/zap"
+
 	"github.com/sergeyryzhix/s3/internal/config"
 	"github.com/sergeyryzhix/s3/internal/handler"
 	"github.com/sergeyryzhix/s3/internal/logger"
@@ -19,12 +21,12 @@ func Run(ctx context.Context) error {
 
 	cfg, err := config.Load()
 	if err != nil {
-		return fmt.Errorf("config: %w", err)
+		return fmt.Errorf("загрузка конфига: %w", err)
 	}
 
 	log, err := logger.New(cfg.LogLevel)
 	if err != nil {
-		return fmt.Errorf("logger: %w", err)
+		return fmt.Errorf("инициализация логгера: %w", err)
 	}
 	defer log.Sync()
 
@@ -40,7 +42,8 @@ func Run(ctx context.Context) error {
 	select {
 	case err := <-errCh:
 		if err != nil {
-			return fmt.Errorf("server: %w", err)
+			log.Error("критическая ошибка в работе сервера", zap.Error(err))
+			return fmt.Errorf("работа сервера: %w", err)
 		}
 		return nil
 	case <-runCtx.Done():
@@ -51,7 +54,7 @@ func Run(ctx context.Context) error {
 	defer cancel()
 
 	if err := srv.Shutdown(shutdownCtx); err != nil {
-		return fmt.Errorf("shutdown: %w", err)
+		return fmt.Errorf("остановка сервера: %w", err)
 	}
 
 	return nil

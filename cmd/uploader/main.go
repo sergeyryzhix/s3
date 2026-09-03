@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	stdLog "log"
 	"os"
 	"os/signal"
 	"syscall"
@@ -15,45 +16,36 @@ import (
 )
 
 func main() {
-	os.Exit(run())
-}
-
-func run() int {
 	log, err := logger.New("info")
 	if err != nil {
-		return 1
+		stdLog.Fatalf("не удалось инициализировать стартовый логгер: %v", err)
 	}
-	defer log.Sync()
 
 	cfg, err := config.Load()
 	if err != nil {
-		log.Error("config", zap.Error(err))
-		return 1
+		log.Fatal("config", zap.Error(err))
 	}
 
 	log, err = logger.New(cfg.LogLevel)
 	if err != nil {
-		return 1
+		log.Fatal("не удалось переинициализировать логгер с уровнем конфига", zap.Error(err))
 	}
 
 	client, err := minioclient.NewClient(cfg, log)
 	if err != nil {
-		log.Error("minio client", zap.Error(err))
-		return 1
+		log.Fatal("minio client", zap.Error(err))
 	}
 	defer client.Close()
 
 	ctx := context.Background()
 
 	if err := client.EnsureBucket(ctx); err != nil {
-		log.Error("ensure bucket", zap.Error(err))
-		return 1
+		log.Fatal("ensure bucket", zap.Error(err))
 	}
 
 	uploadService := service.NewUploadService(client, log)
 	if err := uploadService.UploadDirectory(ctx, cfg.ImagesDir); err != nil {
-		log.Error("upload directory", zap.Error(err))
-		return 1
+		log.Fatal("upload directory", zap.Error(err))
 	}
 
 	log.Info("upload completed", zap.String("dir", cfg.ImagesDir))
@@ -62,5 +54,4 @@ func run() int {
 	signal.Notify(quit, syscall.SIGINT, syscall.SIGTERM)
 	<-quit
 	log.Info("shutting down...")
-	return 0
 }
