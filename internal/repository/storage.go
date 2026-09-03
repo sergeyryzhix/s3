@@ -12,5 +12,4 @@ type Storage interface {
 	ListFiles(ctx context.Context, prefix string) ([]string, error)
 	CopyFile(ctx context.Context, srcObject, dstObject string) error
 	DeleteFile(ctx context.Context, objectName string) error
-	Close() error
 }

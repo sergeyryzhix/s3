@@ -35,7 +35,6 @@ func main() {
 	if err != nil {
 		log.Fatal("minio client", zap.Error(err))
 	}
-	defer client.Close()
 
 	ctx := context.Background()
 

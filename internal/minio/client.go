@@ -56,8 +56,3 @@ func (c *Client) EnsureBucket(ctx context.Context) error {
 	c.logger.Info("bucket created", zap.String("bucket", c.cfg.MinioBucket))
 	return nil
 }
-
-func (c *Client) Close() error {
-	c.logger.Info("MinIO client closed")
-	return nil
-}

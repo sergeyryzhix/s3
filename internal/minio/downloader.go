@@ -15,9 +15,8 @@ func (c *Client) DownloadFile(ctx context.Context, objectName string) (io.ReadCl
 		return nil, fmt.Errorf("get object %q: %w", objectName, err)
 	}
 
-	// GetObject может не вернуть ошибку сразу- проверяем, что объект существует
 	if _, err := obj.Stat(); err != nil {
-		_ = obj.Close()
+		defer obj.Close()
 		return nil, fmt.Errorf("stat object %q: %w", objectName, err)
 	}
 
